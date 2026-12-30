@@ -29,13 +29,13 @@ const errorText = (error) => {
   return message;
 };
 
-function AuthScreen() {
+function AuthScreen({ initialNotice = "" }) {
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(initialNotice);
 
   async function submit(event) {
     event.preventDefault();
@@ -202,10 +202,25 @@ export default function App() {
   useEffect(() => {
     let alive = true;
 
+    let finished = false;
+    const connectionTimeout = setTimeout(() => {
+      if (!alive || finished) return;
+      setNotice("اتصال به سرور طول کشید. سرویس دیتابیس هنوز در دسترس نیست؛ چند دقیقه دیگر دوباره تلاش کن.");
+      setSessionReady(true);
+    }, 10000);
+
     supabase.auth.getSession().then(({ data, error }) => {
       if (!alive) return;
+      finished = true;
+      clearTimeout(connectionTimeout);
       if (error) setNotice(errorText(error));
       setUser(data?.session?.user || null);
+      setSessionReady(true);
+    }).catch(() => {
+      if (!alive) return;
+      finished = true;
+      clearTimeout(connectionTimeout);
+      setNotice("اتصال به سرور برقرار نشد. لطفاً بعداً دوباره تلاش کن.");
       setSessionReady(true);
     });
 
@@ -644,7 +659,7 @@ export default function App() {
     );
   }
 
-  if (!user) return <AuthScreen />;
+  if (!user) return <AuthScreen initialNotice={notice} />;
 
   return (
     <div className={`app ${darkMode ? "dark" : "light"}`} dir="rtl">
